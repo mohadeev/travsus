@@ -31,6 +31,35 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # A fresh, empty page cache (KV namespace travsus-cache-v2), used instead of
+      # the old one, which held 41 GB of pages saved by past deploys. If the token
+      # can't manage KV, the site keeps the old namespace. (The page warm-up that
+      # ran after each deploy is gone: it wrote every page in every language to
+      # KV on each deploy, and its reads were billed too.)
+      - name: Page cache (KV namespace travsus-cache-v2)
+        id: kv
+        continue-on-error: true
+        run: |
+          find_id() { npx wrangler kv namespace list | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s.slice(s.indexOf("[")));const n=l.find(x=>x.title==="travsus-cache-v2");if(n)console.log(n.id)})'; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then npx wrangler kv namespace create travsus-cache-v2; ID=$(find_id); fi
+          test -n "$ID"
+          sed -i "s/c5f457ece26845599c8f58266402b4a4/$ID/" wrangler.jsonc
+          grep -q "$ID" wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Storage for the site's photos (moved from Cloudinary). Created once; if the
+      # Cloudflare token can't create R2 buckets, the site deploys without it.
+      - name: Photo storage (R2 bucket travsus-images)
+        id: r2
+        continue-on-error: true
+        run: |
+          npx wrangler r2 bucket list | grep -q "travsus-images" || npx wrangler r2 bucket create travsus-images
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy without photo storage (R2 not available)
+        if: steps.r2.outcome == 'failure'
+        run: sed -i '/R2-IMAGES-START/,/R2-IMAGES-END/d' wrangler.jsonc
       - name: Build and deploy (vinext, as `npm run deploy:vinext` in CLOUDFLARE.md)
         run: npm run deploy:vinext
         env:
@@ -44,6 +73,3 @@ jobs:
           NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: /
           NEXT_PUBLIC_EXTERNAL_SERVER: https://travsus-485b32f5a643.herokuapp.com
           NEXT_PUBLIC_COMPANY_PROFILE: "{ \"fullLegalName\": \"TRAVSUS LIMITED\", \"legalName\": \"TRAVSUS LTD\", \"marketName\": \"TRAVSUS\", \"name\": \"Travsus\", \"legalAddress\": \"Unit 1A Heatherview Business Park Athlone Road #8144 Longford, Co Longford N39KD82 Ireland\", \"TaxId\": \"IE1234567A\", \"taxValue\": \"21\", \"registrationNumber\": \"780669\", \"vatNumber\": \"IE1234567A\", \"registeredOffice\": \"Unit 1A Heatherview Business Park Athlone Road #8144 Longford, Co Longford N39KD82 Ireland\", \"privacyEmail\": \"contact@travsus.com\", \"supportEmail\": \"contact@travsus.com\", \"contactEmail\": \"contact@travsus.com\", \"dpoEmail\": \"contact@travsus.com\", \"contactPhone\": \"+34 643 635 962\", \"guarantorEntity\": \"Dummy Guarantor Name\", \"contractNumber\": \"CN-123456789\", \"registryDetails\": \"Dummy Registry Details\" }"
-      - name: Warm the page cache (home and tour pages in every language)
-        run: bash scripts/warm-cache.sh https://www.travsus.com
-        continue-on-error: true
