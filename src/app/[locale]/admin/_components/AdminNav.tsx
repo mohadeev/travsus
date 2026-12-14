@@ -3,10 +3,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useLocale } from 'next-intl'
-import { BarChart3, Building2, Database, Handshake, KeyRound, Languages, LayoutGrid, Mail, MapPin, MessageCircle, MessagesSquare, Store, type LucideIcon } from 'lucide-react'
+import { BarChart3, Building2, CalendarCheck, Database, Handshake, KeyRound, Languages, LayoutGrid, Mail, MapPin, MessageCircle, MessagesSquare, Store, type LucideIcon } from 'lucide-react'
 
 export const ADMIN_LINKS: [string, string, LucideIcon][] = [
 	['Home', '/admin', LayoutGrid],
+	['Bookings', '/admin/bookings', CalendarCheck],
 	['Analytics', '/admin/analytics', BarChart3],
 	['Site texts', '/admin/translations', Languages],
 	['Places', '/cms-admin', MapPin],

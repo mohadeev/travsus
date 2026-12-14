@@ -114,3 +114,29 @@ export async function sendBalanceFailed(bookingId: string, reason?: string) {
 		console.error('Balance failed emails failed:', error)
 	}
 }
+
+/**
+ * Sends the "Booking confirmed" email with its PDF voucher to the customer
+ * again (admin button), e.g. when the first one never arrived. Only the
+ * customer gets it, not the team. Unlike sendBookingConfirmed it reports
+ * failures, and it never sends the email without its PDF.
+ */
+export async function resendVoucher(bookingId: string): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+	const data = await bookingEmailData(bookingId)
+	if (!data) return { ok: false, error: 'Booking not found' }
+	if (!data.customerEmail) return { ok: false, error: 'This booking has no customer email' }
+	const { bookingPdf, bookingPdfName } = await import('./bookingPdf')
+	let pdf: Buffer | Uint8Array
+	try {
+		pdf = await bookingPdf(data)
+	} catch (error: any) {
+		console.error('Booking PDF failed:', error)
+		return { ok: false, error: `The PDF could not be made: ${error?.message ?? error}` }
+	}
+	const sent = await sendTemplate('booking-confirmed', {
+		to: { email: data.customerEmail, name: data.customerName },
+		data,
+		attachments: [{ name: bookingPdfName(data), content: pdf as any }],
+	})
+	return sent.ok ? { ok: true, to: data.customerEmail } : { ok: false, error: sent.error ?? 'Could not send' }
+}
