@@ -153,7 +153,10 @@ export default defineConfig({
     // Cached pages and data (ISR, unstable_cache, fetch cache) live in Workers KV
     // (binding VINEXT_KV_CACHE in wrangler.jsonc), shared by every Worker instance
     // instead of each instance's memory.
-    vinext({ cache: { data: kvDataAdapter() } }),
+    // Entries expire after 2 days (default 30). Pages are saved per deploy, so
+    // with a 30-day life every deploy's full copy of the site stayed in KV for a
+    // month: 41 GB billed in November.
+    vinext({ cache: { data: kvDataAdapter({ ttlSeconds: 2 * 24 * 3600 }) } }),
     cloudflare({
       viteEnvironment: {
         name: "rsc",
