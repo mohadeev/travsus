@@ -22,7 +22,7 @@ const features = [
 			{ icon: Smartphone, text: 'components_AnimatedFeatures_AI_Driven_Recommendations' },
 			{ icon: RefreshCcw, text: 'components_AnimatedFeatures_Real_Time_Itinerary_Updates' },
 		],
-		image: 'https://res.cloudinary.com/travsus/image/upload/v1744151941/brandmoment2_size-desktop_zcojix.jpg',
+		image: 'https://www.travsus.com/api/img/brandmoment2_size-desktop_zcojix.jpg',
 		alt: 'components_AnimatedFeatures_AI_Powered_Travel_Assistant',
 	},
 	{

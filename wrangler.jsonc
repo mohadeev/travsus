@@ -25,6 +25,16 @@
       "id": "c5f457ece26845599c8f58266402b4a4"
     }
   ],
+  // Our photos (moved from Cloudinary): served by src/app/api/img/[...key]/route.ts.
+  // The bucket is created by the deploy workflow if it doesn't exist yet.
+  // R2-IMAGES-START
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "travsus-images"
+    }
+  ],
+  // R2-IMAGES-END
   // This deploy's id, so the edge page cache starts fresh on every deploy
   // (src/cloudflare/worker.ts)
   "version_metadata": {

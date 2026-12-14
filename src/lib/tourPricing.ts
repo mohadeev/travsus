@@ -15,9 +15,9 @@ export const STAY_PRICE_PER_NIGHT = { Standard: 50, Luxury: 90 } as const
 export const DEFAULT_ADULTS = 4
 
 export const VEHICLES = [
-	{ name: 'SUV (prado)', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/prado_nhgpvq.png', min: 1, max: 5 },
-	{ name: 'Mercedes Vito', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/vito_et5qqd.png', min: 6, max: 8 },
-	{ name: 'Mini Bus', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/mini-bus_gwoprr.png', min: 9, max: 19 },
+	{ name: 'SUV (prado)', image: 'https://www.travsus.com/api/img/prado_nhgpvq.png', min: 1, max: 5 },
+	{ name: 'Mercedes Vito', image: 'https://www.travsus.com/api/img/vito_et5qqd.png', min: 6, max: 8 },
+	{ name: 'Mini Bus', image: 'https://www.travsus.com/api/img/mini-bus_gwoprr.png', min: 9, max: 19 },
 ] as const
 
 /** Price of one vehicle for one day, for a trip of this many days. */

@@ -1,7 +1,9 @@
+import { siteImageUrl } from './siteImages'
 // Photos used on the site, kept on our Cloudinary ("site/…"). All are free
 // photos from Unsplash (Unsplash License: unsplash.com/license); the source of
 // each is noted next to it. Swap a URL here to change the picture everywhere.
-const cloudinary = (path: string) => `https://res.cloudinary.com/travsus/image/upload/${path}`
+// (served from our own image route now: src/lib/siteImages.ts)
+const cloudinary = (path: string) => siteImageUrl(`https://res.cloudinary.com/travsus/image/upload/${path}`)
 
 export const PHOTOS = {
 	/** Friends celebrating on a mountain at sunset · source: images.unsplash.com/photo-1520880867055-1e30d1cb001c */

@@ -37,7 +37,7 @@ const STEPS: [LucideIcon, string][] = [
 const STATS = ['stat_fee', 'stat_languages', 'stat_payout'] as const
 const FAQ = ['who', 'cost', 'paid', 'listing', 'prices', 'languages'] as const
 // A desert camp at night, from our tour photos
-const CTA_PHOTO = 'https://res.cloudinary.com/travsus/image/upload/v1750849730/ljj21rdgiuzarfl9sp6u.webp'
+const CTA_PHOTO = 'https://www.travsus.com/api/img/ljj21rdgiuzarfl9sp6u.webp'
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
 	const params = await props.params;

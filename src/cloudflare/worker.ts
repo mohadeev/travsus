@@ -24,6 +24,20 @@ type Env = {
 	CF_VERSION_METADATA?: { id: string }
 	/** Page and data cache (wrangler.jsonc "kv_namespaces") */
 	VINEXT_KV_CACHE?: KVNamespace
+	/** Our photos (wrangler.jsonc "r2_buckets"), served by src/app/api/img/[...key]/route.ts */
+	IMAGES?: R2Bucket
+}
+
+/** Photos: Cloudflare's edge keeps each one, so R2 is read once per photo and data centre. */
+async function servePhoto(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+	if (request.method !== 'GET') return renderInScope(request, env, ctx)
+	const cache = caches.default
+	const key = new Request(new URL(request.url).origin + new URL(request.url).pathname)
+	const hit = await cache.match(key)
+	if (hit) return hit
+	const response = await renderInScope(request, env, ctx)
+	if (response.ok) ctx.waitUntil(cache.put(key, response.clone()).catch(() => {}))
+	return response
 }
 
 /** How long after the response ends a request's database clients stay open. */
@@ -229,6 +243,8 @@ export default {
 	...vinext,
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
 		const { pathname } = new URL(request.url)
+		;(globalThis as { __travsusImages?: R2Bucket }).__travsusImages = env.IMAGES
+		if (pathname.startsWith('/api/img/')) return servePhoto(request, env, ctx)
 		if (pathname === '/__cache-check') return cacheCheck(request, env)
 		if (pathname === '/api/tours' && request.method === 'GET') return serveToursApi(request, env, ctx)
 		return servePage(request, env, ctx)

@@ -7,6 +7,7 @@
 import { forwardRef, type ComponentProps, type CSSProperties } from 'react'
 import VinextImage from 'travsus:vinext-image'
 import imageLoader from '@/lib/imageLoader'
+import { isSiteImage, siteImageUrl } from '@/lib/siteImages'
 
 // Next.js defaults (next.config doesn't change them)
 const DEVICE_SIZES = [640, 750, 828, 1080, 1200, 1920, 2048, 3840]
@@ -31,6 +32,10 @@ function widthsFor(width: number | undefined, sizes: string | undefined): { widt
 }
 
 const Image = forwardRef<HTMLImageElement, Props>(function Image(props, ref) {
+	if (typeof props.src === 'string' && (isCloudinary(props.src) || isSiteImage(props.src))) {
+		// Our photos (formerly Cloudinary): served as they are from our image route
+		return <VinextImage ref={ref} {...props} src={siteImageUrl(props.src)} unoptimized />
+	}
 	if (!isCloudinary(props.src) || props.unoptimized) return <VinextImage ref={ref} {...props} />
 
 	const {

@@ -20,7 +20,7 @@ const TOPICS: [string, LucideIcon][] = [
 ]
 // Camel caravan in the Erg Chebbi dunes, Merzouga (a TRAVSUS tour photo, 6000×4000)
 // (served by Cloudinary already resized, so it shows right away)
-const IMAGE = 'https://res.cloudinary.com/travsus/image/upload/c_limit,w_1800,q_auto/v1750840552/cd9mmcnidncyxahuwsor.jpg'
+const IMAGE = 'https://www.travsus.com/api/img/cd9mmcnidncyxahuwsor.jpg'
 const DELAY_MS = 30_000
 const SNOOZE_DAYS = 30
 const KEY = 'travsus_newsletter' // "subscribed" or the time it was closed

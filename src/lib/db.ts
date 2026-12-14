@@ -7,6 +7,7 @@
 // Results are { data, error, count }. Rows have `id` (stored as `_id`) and
 // dates as ISO strings, like the API this replaces.
 import { randomBytes } from 'node:crypto'
+import { rewriteImages } from './siteImages'
 import { MongoClient, ObjectId, type Collection, type Db, type Document } from 'mongodb'
 import { afterTourWrite, startTourStore, tourReadCollection, type ReadCollection } from './tourStore'
 
@@ -678,7 +679,8 @@ class Query implements PromiseLike<DbResult<any>> {
 		if (projection) pipeline.push({ $project: projection })
 		const docs = await col.aggregate(pipeline, ALL_AT_ONCE).toArray()
 		await embed(this.table, docs, spec, this.orders.filter((o) => o.embed))
-		return { data: docs.map((d) => shape(d, spec)), count }
+		// Photo addresses point to our own image route (src/lib/siteImages.ts)
+		return { data: docs.map((d) => rewriteImages(shape(d, spec))), count }
 	}
 }
 
