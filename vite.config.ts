@@ -14,6 +14,9 @@ const IMAGE_WRAPPER = src("lib/cloudflare/image.tsx");
 const VINEXT_IMAGE = path.resolve(import.meta.dirname, "node_modules/vinext/dist/shims/image.js");
 const PDFKIT_ICC = "new URL('./data/sRGB_IEC61966_2_1.icc', import.meta.url).href";
 
+/** require$1('#standard-fonts/Helvetica') in pdfkit's server build */
+const PDFKIT_FONT = /\b[\w$]+\('#standard-fonts\/(\w+)'\)/;
+
 const YOGA_BASE64 = /"data:application\/octet-stream;base64,[A-Za-z0-9+/=]+"/;
 
 /**
@@ -63,6 +66,19 @@ function cloudflareWorker(): Plugin {
       if (id === "brotli/decompress.js" && this.environment?.name !== "client") {
         return "\0travsus:no-brotli";
       }
+      // In the server-components build `react` is React's react-server version,
+      // which lacks what react-reconciler (the engine @react-pdf draws with)
+      // needs: the booking PDF failed ("reading 'S'"). The PDF library gets the
+      // standard React, as it does on Node, where it is an external package.
+      if (
+        (id === "react" || id === "react/jsx-runtime") &&
+        importer &&
+        /[\\/]node_modules[\\/](@react-pdf|react-reconciler)[\\/]/.test(importer) &&
+        this.environment?.name !== "client" &&
+        this.environment?.name !== "ssr"
+      ) {
+        return createRequire(import.meta.url).resolve(id);
+      }
       if (id === "@react-pdf/renderer" && this.environment?.name === "ssr") {
         return src("lib/cloudflare/react-pdf-ssr-stub.tsx");
       }
@@ -77,6 +93,19 @@ function cloudflareWorker(): Plugin {
       }
     },
     transform(code, id) {
+      if (this.environment?.name !== "client" && id.includes("/pdfkit/js/") && PDFKIT_FONT.test(code)) {
+        // pdfkit loads its built-in fonts (Helvetica…) with require() at the
+        // moment a PDF is drawn; in Workers that require returns nothing, so the
+        // booking PDF failed ("Cannot read properties of undefined"). Import
+        // them instead, so they are part of the bundle.
+        const names = new Set<string>();
+        const replaced = code.replace(new RegExp(PDFKIT_FONT.source, "g"), (_m, name: string) => (names.add(name), `__pdfkitFont_${name}`));
+        const imports = [...names]
+          .map((name) => `import __pdfkitFont_${name} from ${JSON.stringify(path.join(path.dirname(id.split("?")[0]), "standard-fonts", `${name}.mjs`))};`)
+          .join("\n");
+        code = `${imports}\n${replaced}`;
+        if (!code.includes(PDFKIT_ICC)) return { code, map: null };
+      }
       if (this.environment?.name !== "client" && id.includes("/pdfkit/js/") && code.includes(PDFKIT_ICC)) {
         // pdfkit builds this colour profile's file URL when it loads, from
         // import.meta.url, which is not a valid URL in Workers ("Invalid URL
