@@ -12,6 +12,8 @@ const src = (file: string) => path.resolve(import.meta.dirname, "src", file);
 const MESSAGES_LOADER = src("i18n/loadMessages.ts");
 const IMAGE_WRAPPER = src("lib/cloudflare/image.tsx");
 const VINEXT_IMAGE = path.resolve(import.meta.dirname, "node_modules/vinext/dist/shims/image.js");
+const PDFKIT_ICC = "new URL('./data/sRGB_IEC61966_2_1.icc', import.meta.url).href";
+
 const YOGA_BASE64 = /"data:application\/octet-stream;base64,[A-Za-z0-9+/=]+"/;
 
 /**
@@ -75,6 +77,13 @@ function cloudflareWorker(): Plugin {
       }
     },
     transform(code, id) {
+      if (this.environment?.name !== "client" && id.includes("/pdfkit/js/") && code.includes(PDFKIT_ICC)) {
+        // pdfkit builds this colour profile's file URL when it loads, from
+        // import.meta.url, which is not a valid URL in Workers ("Invalid URL
+        // string"), so the booking PDF could never load. The file is only read
+        // for PDF/A documents, which are never made here.
+        return { code: code.replaceAll(PDFKIT_ICC, '"sRGB_IEC61966_2_1.icc"'), map: null };
+      }
       if (this.environment?.name === "client" || !id.includes("/yoga-layout/dist/")) return;
       if (id.endsWith("/binaries/yoga-wasm-base64-esm.js")) {
         // The bytes come from the .wasm module now; drop the base64 copy
