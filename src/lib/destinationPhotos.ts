@@ -7,7 +7,7 @@ export type DestinationPhoto = { url: string; credit: { author: string; source: 
 export const COUNTRY_PHOTOS: Record<string, DestinationPhoto> = {
 	// Doha skyline over the Corniche (also the Doha city tour's main photo)
 	QA: {
-		url: 'https://res.cloudinary.com/travsus/image/upload/v1794866162/tours/5d4ae3fdd64f188d67501c34/c31mj4ab6vkvygpizyah.jpg',
+		url: 'https://www.travsus.com/api/img/tours/5d4ae3fdd64f188d67501c34/c31mj4ab6vkvygpizyah.jpg',
 		credit: { author: 'Zairon', source: 'https://commons.wikimedia.org/wiki/File:Doha_Corniche_Skyline_View_2.jpg', license: 'CC BY 4.0' },
 	},
 }
@@ -15,7 +15,7 @@ export const COUNTRY_PHOTOS: Record<string, DestinationPhoto> = {
 export const CITY_PHOTOS: Record<string, DestinationPhoto> = {
 	// West Bay towers seen from the Corniche, framed by palms
 	doha: {
-		url: 'https://res.cloudinary.com/travsus/image/upload/v1794888066/tours/5d4ae3fdd64f188d67501c34/yf02fdzdymgkurfyxris.jpg',
+		url: 'https://www.travsus.com/api/img/tours/5d4ae3fdd64f188d67501c34/yf02fdzdymgkurfyxris.jpg',
 		credit: { author: 'Zairon', source: 'https://commons.wikimedia.org/wiki/File:Doha_Corniche_Skyline_View_1.jpg', license: 'CC BY 4.0' },
 	},
 }

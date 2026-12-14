@@ -1,4 +1,5 @@
 'use client'
+import { siteImageUrl } from '@/lib/siteImages'
 // Hero picture of the agencies page: an agency's bookings board where new
 // bookings from travellers around the world keep coming in, with this
 // month's total and a little chart. Sample data, for illustration.
@@ -7,7 +8,7 @@ import Image from 'next/image'
 import { useLocale, useTranslations } from 'next-intl'
 import s from './agencies.module.css'
 
-const photo = (path: string) => `https://res.cloudinary.com/travsus/image/upload/${path}`
+const photo = (path: string) => siteImageUrl(`https://res.cloudinary.com/travsus/image/upload/${path}`)
 
 // [tour, photo, country code, travellers, price in €]
 const BOOKINGS: [string, string, string, number, number][] = [

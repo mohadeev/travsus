@@ -54,7 +54,7 @@ const SAMPLE_BOOKING: BookingEmail = {
 	customerName: 'Sofia Martin',
 	customerEmail: 'sofia@example.com',
 	tourName: '3 Days Trip from Marrakech to Merzouga Desert',
-	tourImage: 'https://res.cloudinary.com/travsus/image/upload/c_fill,w_1040,h_600,q_auto/v1750840552/cd9mmcnidncyxahuwsor.jpg',
+	tourImage: 'https://www.travsus.com/api/img/cd9mmcnidncyxahuwsor.jpg',
 	tourUrl: `${SITE}/en-US`,
 	start: '2026-11-12T00:00:00.000Z',
 	end: '2026-11-14T00:00:00.000Z',
@@ -119,7 +119,7 @@ export const TEMPLATES = {
 		subject: () => 'Welcome aboard: travel ideas are on their way',
 		preheader: () => 'Deals, local tips and new trips, straight to your inbox.',
 		body: () => [
-			image('https://res.cloudinary.com/travsus/image/upload/c_fill,w_1040,h_600,q_auto/v1750840552/cd9mmcnidncyxahuwsor.jpg', 'Camel caravan in the Merzouga dunes'),
+			image('https://www.travsus.com/api/img/cd9mmcnidncyxahuwsor.jpg', 'Camel caravan in the Merzouga dunes'),
 			eyebrow('TRAVSUS newsletter'),
 			title('Thanks for subscribing.'),
 			text('You’ll be the first to hear about new trips, deals for subscribers and tips from our local guides. No spam, and you can unsubscribe in one click.'),

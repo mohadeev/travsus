@@ -37,9 +37,9 @@ type SaveState = 'saved' | 'waiting' | 'saving' | 'error'
 
 // The vehicles a trip can be priced for (same list as before)
 const VEHICLES = [
-	{ name: 'SUV (prado)', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/prado_nhgpvq.png', min: 1, max: 5, text: '4x4 for 1 to 5 people' },
-	{ name: 'Mercedes Vito', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/vito_et5qqd.png', min: 6, max: 8, text: 'Van for 6 to 8 people' },
-	{ name: 'Mini Bus', image: 'https://res.cloudinary.com/travsus/image/upload/v1745698557/mini-bus_gwoprr.png', min: 9, max: 19, text: 'Minibus for 9 to 19 people' },
+	{ name: 'SUV (prado)', image: 'https://www.travsus.com/api/img/prado_nhgpvq.png', min: 1, max: 5, text: '4x4 for 1 to 5 people' },
+	{ name: 'Mercedes Vito', image: 'https://www.travsus.com/api/img/vito_et5qqd.png', min: 6, max: 8, text: 'Van for 6 to 8 people' },
+	{ name: 'Mini Bus', image: 'https://www.travsus.com/api/img/mini-bus_gwoprr.png', min: 9, max: 19, text: 'Minibus for 9 to 19 people' },
 ]
 
 const input =

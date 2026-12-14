@@ -2,7 +2,7 @@
 	"id": "67e5a961636b9ead6fb9b280",
 	"geo": { "lat": 31.63, "log": -8 },
 	"image": {
-		"url": "https://res.cloudinary.com/travsus/image/upload/v1744298641/cities/city_67e5a961636b9ead6fb9b280.jpg",
+		"url": "https://www.travsus.com/api/img/cities/city_67e5a961636b9ead6fb9b280.jpg",
 		"public_id": "cities/city_67e5a961636b9ead6fb9b280",
 		"uploadFrom": "https://cdn.pixabay.com/photo/2017/06/19/16/25/marrakech-2420033_1280.jpg"
 	},
