@@ -5,7 +5,8 @@
 // from the original source saved with a tour photo (Wikimedia Commons…).
 // Cloudflare's edge then keeps it (src/cloudflare/worker.ts).
 import { NextResponse, type NextRequest } from 'next/server'
-import { mongoCollection } from '@/lib/db'
+import { db, mongoCollection, T } from '@/lib/db'
+import { GEO_CONTENT } from '@/lib/geo'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,27 +111,36 @@ async function fromWikipedia(title: string) {
 	}
 }
 
-/** City photos: the city's Wikipedia photo, found by its name on our site */
-async function fromCity(key: string, origin: string) {
+/** City photos: the city's Wikipedia photo, found by the city's English name */
+async function fromCity(key: string) {
 	const id = key.match(/^cities\/city_([0-9a-f]{24})\./)?.[1]
 	if (!id) return null
 	try {
-		const res = await fetch(`${origin}/api/cities/${id}`)
-		if (!res.ok) return null
-		const city: any = await res.json()
-		const name = String(city?.name ?? '').trim()
-		if (!name) return null
-		const country = String(city?.country?.name ?? city?.countryName ?? '').trim()
-		return (await fromWikipedia(name)) ?? (country ? fromWikipedia(`${name}, ${country}`) : null)
+		const { data: city }: { data: any } = await db.from(T.cities).select(`*, ${GEO_CONTENT}`).eq('id', id).maybeSingle()
+		const texts: any[] = city?.content?.translations ?? []
+		const name = String((texts.find((t) => t.type === 'city' && t.language === 'en-US') ?? texts.find((t) => t.type === 'city') ?? {}).text ?? city?.name ?? '').trim()
+		return name ? fromWikipedia(name) : null
+	} catch {
+		return null
+	}
+}
+
+/** A copy kept in public/, read from the site's static files */
+async function fromRepo(path: string, origin: string) {
+	const assets = (globalThis as { __travsusAssets?: { fetch(request: string): Promise<Response> } }).__travsusAssets
+	try {
+		const res = assets ? await assets.fetch(`${origin}${path}`) : null
+		if (!res?.ok) return null
+		return { bytes: await res.arrayBuffer(), type: res.headers.get('content-type')?.split(';')[0] ?? '' }
 	} catch {
 		return null
 	}
 }
 
 async function replacement(key: string, origin: string) {
-	if (IN_REPO[key]) return get(`${origin}${IN_REPO[key]}`)
+	if (IN_REPO[key]) return fromRepo(IN_REPO[key], origin)
 	if (ARTICLE[key]) return fromWikipedia(ARTICLE[key])
-	return fromCity(key, origin)
+	return fromCity(key)
 }
 
 export async function GET(request: NextRequest, props: { params: Promise<{ key: string[] }> }) {

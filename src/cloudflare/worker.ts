@@ -26,6 +26,8 @@ type Env = {
 	VINEXT_KV_CACHE?: KVNamespace
 	/** Our photos (wrangler.jsonc "r2_buckets"), served by src/app/api/img/[...key]/route.ts */
 	IMAGES?: R2Bucket
+	/** Static files in public/ (wrangler.jsonc "assets") */
+	ASSETS?: { fetch(request: Request | string): Promise<Response> }
 }
 
 /** Photos: Cloudflare's edge keeps each one, so R2 is read once per photo and data centre. */
@@ -244,6 +246,7 @@ export default {
 	fetch(request: Request, env: Env, ctx: ExecutionContext) {
 		const { pathname } = new URL(request.url)
 		;(globalThis as { __travsusImages?: R2Bucket }).__travsusImages = env.IMAGES
+		;(globalThis as { __travsusAssets?: Env['ASSETS'] }).__travsusAssets = env.ASSETS
 		if (pathname.startsWith('/api/img/')) return servePhoto(request, env, ctx)
 		if (pathname === '/__cache-check') return cacheCheck(request, env)
 		if (pathname === '/api/tours' && request.method === 'GET') return serveToursApi(request, env, ctx)
