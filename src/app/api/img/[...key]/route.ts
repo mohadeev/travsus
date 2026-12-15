@@ -80,7 +80,60 @@ async function fromSource(key: string) {
 	}
 }
 
-export async function GET(_request: NextRequest, props: { params: Promise<{ key: string[] }> }) {
+// Site photos that only ever lived in Cloudinary: a copy kept in the repo
+// (public/), or a Wikipedia article whose main photo shows the same subject.
+const IN_REPO: Record<string, string> = {
+	'prado_nhgpvq.png': '/images/transports/prado.png',
+	'vito_et5qqd.png': '/images/transports/vito.png',
+	'mini-bus_gwoprr.png': '/images/transports/mercedes-minivan.png',
+}
+const ARTICLE: Record<string, string> = {
+	'cd9mmcnidncyxahuwsor.jpg': 'Erg Chebbi',
+	'ljj21rdgiuzarfl9sp6u.webp': 'Erg Chebbi',
+	'brandmoment2_size-desktop_zcojix.jpg': 'Chefchaouen',
+	'mejor-agencia-para-viajar-a-marruecos.jpg_o2n7pl.png': 'Erg Chebbi',
+}
+
+/** The main photo of a Wikipedia article, at most MAX_WIDTH wide */
+async function fromWikipedia(title: string) {
+	try {
+		const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`, { headers: { 'User-Agent': UA } })
+		if (!res.ok) return null
+		const page: any = await res.json()
+		const image = page?.originalimage
+		const source = String(image?.source ?? '')
+		if (!source.startsWith('https://')) return null
+		const file = source.match(/\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/)?.[1]
+		return (file ? await get(`https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=1280`) : null) ?? get(source)
+	} catch {
+		return null
+	}
+}
+
+/** City photos: the city's Wikipedia photo, found by its name on our site */
+async function fromCity(key: string, origin: string) {
+	const id = key.match(/^cities\/city_([0-9a-f]{24})\./)?.[1]
+	if (!id) return null
+	try {
+		const res = await fetch(`${origin}/api/cities/${id}`)
+		if (!res.ok) return null
+		const city: any = await res.json()
+		const name = String(city?.name ?? '').trim()
+		if (!name) return null
+		const country = String(city?.country?.name ?? city?.countryName ?? '').trim()
+		return (await fromWikipedia(name)) ?? (country ? fromWikipedia(`${name}, ${country}`) : null)
+	} catch {
+		return null
+	}
+}
+
+async function replacement(key: string, origin: string) {
+	if (IN_REPO[key]) return get(`${origin}${IN_REPO[key]}`)
+	if (ARTICLE[key]) return fromWikipedia(ARTICLE[key])
+	return fromCity(key, origin)
+}
+
+export async function GET(request: NextRequest, props: { params: Promise<{ key: string[] }> }) {
 	const key = (await props.params).key.map((part) => decodeURIComponent(part)).join('/')
 	if (!key || key.includes('..')) return new NextResponse('Not found', { status: 404 })
 	const r2 = bucket()
@@ -89,7 +142,7 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ key:
 	if (stored) return new NextResponse(stored.body, { headers: { 'Content-Type': stored.httpMetadata?.contentType || typeOf(key), 'Cache-Control': LONG } })
 
 	const found =
-		(await fromCloudinaryApi(key)) ?? (await get(`https://res.cloudinary.com/${cloudinarySettings().cloud}/image/upload/${key}`)) ?? (await fromSource(key))
+		(await fromCloudinaryApi(key)) ?? (await get(`https://res.cloudinary.com/${cloudinarySettings().cloud}/image/upload/${key}`)) ?? (await fromSource(key)) ?? (await replacement(key, new URL(request.url).origin))
 	if (!found) return new NextResponse('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=300' } })
 
 	const { bytes } = found
