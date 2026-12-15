@@ -63,18 +63,31 @@ async function fromCloudinaryApi(key: string) {
 	return get(`https://api.cloudinary.com/v1_1/${cloud}/image/download?${query}`)
 }
 
+/** A photo of the city a tour starts in, for tour photos whose original is lost */
+async function fromStartCity(addressId: string) {
+	try {
+		const { data: address }: { data: any } = await db.from(T.addresses).select('*').eq('id', addressId).maybeSingle()
+		const city = String(address?.city ?? '').trim()
+		if (!city) return null
+		const country = String(address?.country ?? '').trim()
+		return (country ? await fromWikipedia(`${city}, ${country}`) : null) ?? fromWikipedia(city)
+	} catch {
+		return null
+	}
+}
+
 /** The original source saved with a tour photo, at most MAX_WIDTH wide when it is on Wikimedia */
 async function fromSource(key: string) {
 	const dot = key.lastIndexOf('.')
 	const publicId = dot > 0 ? key.slice(0, dot) : key
 	try {
 		const tours = await mongoCollection('tours')
-		const tour = await tours.findOne({ $or: [{ 'images.public_id': publicId }, { 'images.url': { $regex: key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$' } }] }, { projection: { images: 1 } })
+		const tour = await tours.findOne({ $or: [{ 'images.public_id': publicId }, { 'images.url': { $regex: key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$' } }] }, { projection: { images: 1, startAddressId: 1 } })
 		const image = (tour?.images ?? []).find((i: any) => i?.public_id === publicId || String(i?.url ?? '').endsWith(key))
 		// A photo saved without its source: show another photo of the same tour instead
 		const withSource = /^https:\/\//.test(String(image?.source ?? '')) ? image : (tour?.images ?? []).find((i: any) => /^https:\/\//.test(String(i?.source ?? '')))
 		const source = String(withSource?.source ?? '')
-		if (!source) return null
+		if (!source) return tour?.startAddressId ? fromStartCity(String(tour.startAddressId)) : null
 		const commons = source.match(/(?:commons\.wikimedia\.org\/wiki\/(?:File:|Special:FilePath\/)|upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/)([^/?#]+)/)
 		if (commons) return (await get(`https://commons.wikimedia.org/wiki/Special:FilePath/${commons[1]}?width=${MAX_WIDTH}`)) ?? get(source)
 		return get(source)
