@@ -71,8 +71,10 @@ async function fromSource(key: string) {
 		const tours = await mongoCollection('tours')
 		const tour = await tours.findOne({ $or: [{ 'images.public_id': publicId }, { 'images.url': { $regex: key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$' } }] }, { projection: { images: 1 } })
 		const image = (tour?.images ?? []).find((i: any) => i?.public_id === publicId || String(i?.url ?? '').endsWith(key))
-		const source = String(image?.source ?? '')
-		if (!/^https:\/\//.test(source)) return null
+		// A photo saved without its source: show another photo of the same tour instead
+		const withSource = /^https:\/\//.test(String(image?.source ?? '')) ? image : (tour?.images ?? []).find((i: any) => /^https:\/\//.test(String(i?.source ?? '')))
+		const source = String(withSource?.source ?? '')
+		if (!source) return null
 		const commons = source.match(/(?:commons\.wikimedia\.org\/wiki\/(?:File:|Special:FilePath\/)|upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/)([^/?#]+)/)
 		if (commons) return (await get(`https://commons.wikimedia.org/wiki/Special:FilePath/${commons[1]}?width=${MAX_WIDTH}`)) ?? get(source)
 		return get(source)
@@ -87,6 +89,17 @@ const IN_REPO: Record<string, string> = {
 	'prado_nhgpvq.png': '/images/transports/prado.png',
 	'vito_et5qqd.png': '/images/transports/vito.png',
 	'mini-bus_gwoprr.png': '/images/transports/mercedes-minivan.png',
+}
+// Site photos: the Unsplash originals noted in src/lib/photos.ts
+const UNSPLASH: Record<string, string> = {
+	'site/hero.jpg': 'photo-1520880867055-1e30d1cb001c',
+	'site/bookNow.jpg': 'photo-1529333166437-7750a6dd5a70',
+	'site/referral.jpg': 'photo-1622352496174-9e1d969b1945',
+	'site/sahara.jpg': 'photo-1697723831958-63bbdbe09962',
+	'site/hiking.jpg': 'photo-1539635278303-d4002c07eae3',
+	'site/sunsetHug.jpg': 'photo-1511632765486-a01980e01a18',
+	'site/laughing.jpg': 'photo-1511988617509-a57c8a288659',
+	'site/impact.jpg': 'photo-1542601906990-b4d3fb778b09',
 }
 const ARTICLE: Record<string, string> = {
 	'cd9mmcnidncyxahuwsor.jpg': 'Erg Chebbi',
@@ -137,19 +150,24 @@ async function nearbyPhotos(lat: number, lng: number): Promise<{ title: string; 
 	}
 }
 
-/** City photos: the city's Wikipedia photo, found by the city's English name */
-async function fromCity(key: string) {
-	const id = key.match(/^cities\/city_([0-9a-f]{24})\./)?.[1]
-	if (!id) return null
+const GEO_TABLE = { cities: T.cities, countries: T.countries, places: T.places } as const
+const NAME_TYPES: Record<string, string[]> = { cities: ['city', 'name'], countries: ['country', 'name'], places: ['name', 'place'] }
+
+/** City, country and place photos: the Wikipedia photo of that place, found by its English name and map position */
+async function fromGeo(key: string) {
+	const match = key.match(/^(cities|countries|places)\/(?:city|country|place)_([0-9a-f]{24})\./)
+	if (!match) return null
+	const kind = match[1] as keyof typeof GEO_TABLE
 	try {
-		const { data: city }: { data: any } = await db.from(T.cities).select(`*, ${GEO_CONTENT}`).eq('id', id).maybeSingle()
-		const texts: any[] = city?.content?.translations ?? []
-		const name = String((texts.find((t) => t.type === 'city' && t.language === 'en-US') ?? texts.find((t) => t.type === 'city') ?? {}).text ?? city?.name ?? '').trim()
+		const { data: row }: { data: any } = await db.from(GEO_TABLE[kind]).select(`*, ${GEO_CONTENT}`).eq('id', match[2]).maybeSingle()
+		const texts: any[] = (row?.content?.translations ?? []).filter((t: any) => NAME_TYPES[kind].includes(t.type))
+		const name = String((texts.find((t) => t.language === 'en-US') ?? texts[0] ?? {}).text ?? row?.name ?? '').trim()
 		if (!name) return null
-		// The article for this city near its map position (Toledo, Spain, not Toledo, Ohio),
+		if (kind === 'countries') return fromWikipedia(name)
+		// The article for this name near its map position (Toledo, Spain, not Toledo, Ohio),
 		// else the article with its name, else the nearest article with a photo
-		const lat = Number(city?.geo?.lat)
-		const lng = Number(city?.geo?.log ?? city?.geo?.lng)
+		const lat = Number(row?.geo?.lat)
+		const lng = Number(row?.geo?.log ?? row?.geo?.lng)
 		const nearby = Number.isFinite(lat) && Number.isFinite(lng) ? await nearbyPhotos(lat, lng) : []
 		const own = nearby.find((p) => p.title === name || p.title.startsWith(`${name},`))
 		const source = own?.source ?? (await articlePhoto(name)) ?? nearby[0]?.source
@@ -174,7 +192,8 @@ async function fromRepo(path: string, origin: string) {
 async function replacement(key: string, origin: string) {
 	if (IN_REPO[key]) return fromRepo(IN_REPO[key], origin)
 	if (ARTICLE[key]) return fromWikipedia(ARTICLE[key])
-	return fromCity(key)
+	if (UNSPLASH[key]) return get(`https://images.unsplash.com/${UNSPLASH[key]}?w=1600&q=80&fm=jpg&fit=max`)
+	return fromGeo(key)
 }
 
 export async function GET(request: NextRequest, props: { params: Promise<{ key: string[] }> }) {
