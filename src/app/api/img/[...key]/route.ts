@@ -95,19 +95,45 @@ const ARTICLE: Record<string, string> = {
 	'mejor-agencia-para-viajar-a-marruecos.jpg_o2n7pl.png': 'Erg Chebbi',
 }
 
-/** The main photo of a Wikipedia article, at most MAX_WIDTH wide */
-async function fromWikipedia(title: string) {
+const commonsFile = (source: string) => source.match(/\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/)?.[1]
+
+/** A Wikimedia Commons photo, 1280 wide (a size Wikimedia always serves) */
+async function fromCommons(source: string) {
+	if (!source.startsWith('https://')) return null
+	const file = commonsFile(source)
+	return (file ? await get(`https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=1280`) : null) ?? get(source)
+}
+
+/** The main photo of a Wikipedia article (none for a disambiguation page) */
+async function articlePhoto(title: string): Promise<string | null> {
 	try {
 		const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`, { headers: { 'User-Agent': UA } })
 		if (!res.ok) return null
 		const page: any = await res.json()
-		const image = page?.originalimage
-		const source = String(image?.source ?? '')
-		if (!source.startsWith('https://')) return null
-		const file = source.match(/\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/)?.[1]
-		return (file ? await get(`https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=1280`) : null) ?? get(source)
+		return page?.type === 'standard' && page?.originalimage?.source ? String(page.originalimage.source) : null
 	} catch {
 		return null
+	}
+}
+
+async function fromWikipedia(title: string) {
+	const source = await articlePhoto(title)
+	return source ? fromCommons(source) : null
+}
+
+/** Wikipedia articles near a point, nearest first, with their main photo */
+async function nearbyPhotos(lat: number, lng: number): Promise<{ title: string; source: string }[]> {
+	try {
+		const query = new URLSearchParams({ action: 'query', format: 'json', generator: 'geosearch', ggscoord: `${lat}|${lng}`, ggsradius: '10000', ggslimit: '20', prop: 'pageimages', piprop: 'original' })
+		const res = await fetch(`https://en.wikipedia.org/w/api.php?${query}`, { headers: { 'User-Agent': UA } })
+		if (!res.ok) return []
+		const pages: any[] = Object.values((await res.json())?.query?.pages ?? {})
+		return pages
+			.filter((p) => p?.original?.source)
+			.sort((a, b) => a.index - b.index)
+			.map((p) => ({ title: String(p.title), source: String(p.original.source) }))
+	} catch {
+		return []
 	}
 }
 
@@ -119,7 +145,15 @@ async function fromCity(key: string) {
 		const { data: city }: { data: any } = await db.from(T.cities).select(`*, ${GEO_CONTENT}`).eq('id', id).maybeSingle()
 		const texts: any[] = city?.content?.translations ?? []
 		const name = String((texts.find((t) => t.type === 'city' && t.language === 'en-US') ?? texts.find((t) => t.type === 'city') ?? {}).text ?? city?.name ?? '').trim()
-		return name ? fromWikipedia(name) : null
+		if (!name) return null
+		// The article for this city near its map position (Toledo, Spain, not Toledo, Ohio),
+		// else the article with its name, else the nearest article with a photo
+		const lat = Number(city?.geo?.lat)
+		const lng = Number(city?.geo?.log ?? city?.geo?.lng)
+		const nearby = Number.isFinite(lat) && Number.isFinite(lng) ? await nearbyPhotos(lat, lng) : []
+		const own = nearby.find((p) => p.title === name || p.title.startsWith(`${name},`))
+		const source = own?.source ?? (await articlePhoto(name)) ?? nearby[0]?.source
+		return source ? fromCommons(source) : null
 	} catch {
 		return null
 	}
