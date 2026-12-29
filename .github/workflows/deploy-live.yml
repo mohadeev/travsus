@@ -60,6 +60,21 @@ jobs:
       - name: Deploy without photo storage (R2 not available)
         if: steps.r2.outcome == 'failure'
         run: sed -i '/R2-IMAGES-START/,/R2-IMAGES-END/d' wrangler.jsonc
+      # travsus.com and www.travsus.com point at the site once the domain is in the
+      # account this token belongs to (after a move to a new Cloudflare account,
+      # deploys keep working on the workers.dev address until the domain arrives).
+      - name: Site addresses (travsus.com, www.travsus.com)
+        continue-on-error: true
+        run: |
+          ZONE=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=travsus.com" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const z=(JSON.parse(s).result||[])[0];if(z&&z.status==="active")console.log(z.id)})')
+          if [ -n "$ZONE" ]; then
+            sed -i 's#// SITE-ADDRESSES#"routes": [{ "pattern": "travsus.com", "custom_domain": true }, { "pattern": "www.travsus.com", "custom_domain": true }],#' wrangler.jsonc
+            echo "Domain is in this account: deploying to travsus.com and www.travsus.com"
+          else
+            echo "travsus.com is not active in this account yet: deploying to the workers.dev address only"
+          fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Build and deploy (vinext, as `npm run deploy:vinext` in CLOUDFLARE.md)
         run: npm run deploy:vinext
         env:
