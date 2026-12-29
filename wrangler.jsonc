@@ -51,6 +51,8 @@
       "0 9 * * *"
     ]
   },
+  // Filled in by the deploy workflow when travsus.com is in the deploying account
+  // SITE-ADDRESSES
   "observability": {
     "enabled": true
   }
