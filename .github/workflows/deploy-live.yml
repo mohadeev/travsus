@@ -97,6 +97,7 @@ jobs:
         # The 30 s CPU limit needs the Workers Paid plan; on the Free plan deploy
         # without it (pages then fail until the plan is upgraded and it is run again).
         run: |
+          set -o pipefail
           npm run deploy:vinext 2>&1 | tee deploy.log && exit 0
           grep -q "100328" deploy.log || exit 1
           echo "::warning title=Workers Free plan::This account is on the Free plan. Pages need the Workers Paid plan (5 USD a month): upgrade, then run this workflow again."
