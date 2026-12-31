@@ -15,6 +15,11 @@ on:
   push:
     branches: [cloudflare]
   workflow_dispatch:
+    inputs:
+      cloudflare_token:
+        description: Optional. A Cloudflare API token of another account, to deploy (and set up travsus.com) there instead
+        required: false
+        default: ''
 
 concurrency:
   group: deploy-live-site
@@ -31,6 +36,25 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Which Cloudflare account to deploy to: the GitHub secret, or a token given
+      # when the workflow is run by hand (to move the site to another account).
+      # The token is read from the event file so it never shows in the log.
+      - name: Cloudflare account
+        run: |
+          GIVEN=$(jq -r '.inputs.cloudflare_token // empty' "$GITHUB_EVENT_PATH")
+          if [ -n "$GIVEN" ]; then
+            echo "::add-mask::$GIVEN"
+            echo "CLOUDFLARE_API_TOKEN=$GIVEN" >> "$GITHUB_ENV"
+            echo "SETUP_ACCOUNT=1" >> "$GITHUB_ENV"
+            echo "Deploying with the token given for this run"
+          else
+            echo "CLOUDFLARE_API_TOKEN=$SECRET_TOKEN" >> "$GITHUB_ENV"
+          fi
+        env:
+          SECRET_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Domain and email records in the new account
+        if: env.SETUP_ACCOUNT == '1'
+        run: node scripts/setup-cloudflare-account.mjs
       # A fresh, empty page cache (KV namespace travsus-cache-v2), used instead of
       # the old one, which held 41 GB of pages saved by past deploys. If the token
       # can't manage KV, the site keeps the old namespace. (The page warm-up that
@@ -46,8 +70,6 @@ jobs:
           test -n "$ID"
           sed -i "s/c5f457ece26845599c8f58266402b4a4/$ID/" wrangler.jsonc
           grep -q "$ID" wrangler.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Storage for the site's photos (moved from Cloudinary). Created once; if the
       # Cloudflare token can't create R2 buckets, the site deploys without it.
       - name: Photo storage (R2 bucket travsus-images)
@@ -55,8 +77,6 @@ jobs:
         continue-on-error: true
         run: |
           npx wrangler r2 bucket list | grep -q "travsus-images" || npx wrangler r2 bucket create travsus-images
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Deploy without photo storage (R2 not available)
         if: steps.r2.outcome == 'failure'
         run: sed -i '/R2-IMAGES-START/,/R2-IMAGES-END/d' wrangler.jsonc
@@ -73,12 +93,15 @@ jobs:
           else
             echo "travsus.com is not active in this account yet: deploying to the workers.dev address only"
           fi
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Build and deploy (vinext, as `npm run deploy:vinext` in CLOUDFLARE.md)
-        run: npm run deploy:vinext
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        # The 30 s CPU limit needs the Workers Paid plan; on the Free plan deploy
+        # without it (pages then fail until the plan is upgraded and it is run again).
+        run: |
+          npm run deploy:vinext 2>&1 | tee deploy.log && exit 0
+          grep -q "100328" deploy.log || exit 1
+          echo "::warning title=Workers Free plan::This account is on the Free plan. Pages need the Workers Paid plan (5 USD a month): upgrade, then run this workflow again."
+          node -e 'const f="wrangler.jsonc";const fs=require("fs");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/"limits":\s*\{[^}]*\},/,""))'
+          npm run deploy:vinext
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SITE_URL: https://www.travsus.com
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsudHJhdnN1cy5jb20k
