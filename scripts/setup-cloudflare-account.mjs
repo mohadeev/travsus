@@ -39,6 +39,21 @@ for (const record of RECORDS) {
 	await call(`/zones/${zone.id}/dns_records`, { method: 'POST', body: JSON.stringify({ ttl: 1, ...record }) })
 	console.log(`Added ${record.type} ${record.name}`)
 }
+// The account's workers.dev address, where the site runs until the domain is active here
+try {
+	const sub = await call(`/accounts/${account.id}/workers/subdomain`)
+	console.log(`workers.dev address: ${sub.subdomain}.workers.dev`)
+} catch {
+	for (const name of ['travsus', 'travsus-site', `travsus-${account.id.slice(0, 6)}`]) {
+		try {
+			await call(`/accounts/${account.id}/workers/subdomain`, { method: 'PUT', body: JSON.stringify({ subdomain: name }) })
+			console.log(`workers.dev address created: ${name}.workers.dev`)
+			break
+		} catch (error) {
+			console.log(`workers.dev name ${name} not available: ${error.message}`)
+		}
+	}
+}
 if (zone.status !== 'active') {
 	console.log(`::notice title=Change the nameservers at Namecheap::travsus.com > Nameservers > Custom DNS: ${zone.name_servers.join(' and ')}`)
 }
